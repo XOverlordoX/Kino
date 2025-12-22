@@ -47,26 +47,18 @@ let currentUser = null;
 
 // Logowanie użytkownika
 const provider = new GoogleAuthProvider();
-async function login() {
-  await signInWithPopup(auth, provider);
-}
+async function login() { await signInWithPopup(auth, provider); }
 
 // Układ sali
 const seatLayout = [
-  {row:'A', count:17},
-  {row:'B', count:20},
-  {row:'C', count:20},
-  {row:'D', count:20},
-  {row:'E', count:20},
-  {row:'F', count:20},
-  {row:'G', count:20},
-  {row:'H', count:20},
-  {row:'I', count:22}
+  {row:'A', count:17}, {row:'B', count:20}, {row:'C', count:20},
+  {row:'D', count:20}, {row:'E', count:20}, {row:'F', count:20},
+  {row:'G', count:20}, {row:'H', count:20}, {row:'I', count:22}
 ];
 
 const cinema = document.getElementById('cinema');
 
-// Tworzenie sali zawsze, niezależnie od logowania
+// Tworzymy miejsca niezależnie od logowania
 function initCinema() {
   cinema.innerHTML = "";
   seatLayout.forEach(r => {
@@ -78,49 +70,41 @@ function initCinema() {
       seat.classList.add('seat');
       seat.dataset.id = seatId;
       seat.textContent = seatId;
-
-      // event listener
-      seat.addEventListener('click', async ()=>{
-        if(!currentUser) return alert("Zaloguj się, aby rezerwować miejsca.");
-
-        const snap = await getDoc(seatsRef);
-        const taken = snap.exists() ? snap.data().taken || [] : [];
-
-        const existing = taken.find(t => t.id === seatId);
-        if(existing){
-          if(existing.user !== currentUser.uid){
-            return alert("Nie możesz anulować czyjegoś miejsca!");
-          }
-          // usuń własną rezerwację
-          const newTaken = taken.filter(t=>t.id!==seatId);
-          await setDoc(seatsRef, { taken: newTaken });
-          return;
-        }
-
-        // dodaj własną rezerwację
-        taken.push({id:seatId,user:currentUser.uid});
-        await setDoc(seatsRef,{taken});
-      });
-
       rowDiv.appendChild(seat);
     }
     cinema.appendChild(rowDiv);
   });
-
-  // Nasłuchiwanie zmian Firestore
-  onSnapshot(seatsRef,(docSnap)=>{
-    if(!docSnap.exists()) return;
-    const takenSeats = docSnap.data().taken || [];
-    document.querySelectorAll('.seat').forEach(seat=>{
-      const seatData = takenSeats.find(t=>t.id===seat.dataset.id);
-      seat.classList.toggle('taken', seatData ? true : false);
-    });
-  });
 }
+initCinema();
 
-initCinema(); // zawsze twórz sale
+// Nasłuchiwanie zmian w Firestore
+onSnapshot(seatsRef, (docSnap) => {
+  const takenSeats = docSnap.exists() ? docSnap.data().taken || [] : [];
+  document.querySelectorAll('.seat').forEach(seat=>{
+    const seatData = takenSeats.find(t => t.id === seat.dataset.id);
+    seat.classList.toggle('taken', seatData ? true : false);
 
-// Wyświetlanie informacji o użytkowniku i obsługa logowania
+    // Kliknięcia
+    seat.onclick = async () => {
+      if(!currentUser) return alert("Zaloguj się, aby rezerwować miejsca.");
+      const snap = await getDoc(seatsRef);
+      const taken = snap.exists() ? snap.data().taken || [] : [];
+      const existing = taken.find(t => t.id === seat.dataset.id);
+      if(existing){
+        if(existing.user !== currentUser.uid){
+          return alert("Nie możesz anulować czyjegoś miejsca!");
+        }
+        const newTaken = taken.filter(t => t.id !== seat.dataset.id);
+        await setDoc(seatsRef, {taken: newTaken});
+        return;
+      }
+      taken.push({id: seat.dataset.id, user: currentUser.uid});
+      await setDoc(seatsRef, {taken});
+    }
+  });
+});
+
+// Obsługa logowania i wyświetlenia użytkownika
 onAuthStateChanged(auth, user => {
   currentUser = user;
   if(user){

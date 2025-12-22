@@ -113,13 +113,22 @@ onSnapshot(seatsRef, (docSnap) => {
   });
 });
 
-// Kliknięcie miejsca – rezerwacja na żywo
+// Kliknięcie miejsca – rezerwacja i anulowanie
 document.querySelectorAll('.seat').forEach(seat => {
   seat.addEventListener('click', async () => {
     const id = seat.dataset.id;
     const snap = await getDoc(seatsRef);
     const taken = snap.exists() ? snap.data().taken || [] : [];
-    if (taken.includes(id)) return alert("To miejsce jest już zajęte");
+
+    if (taken.includes(id)) {
+      // anulowanie rezerwacji
+      const index = taken.indexOf(id);
+      taken.splice(index, 1);
+      await setDoc(seatsRef, { taken });
+      return;
+    }
+
+    // dodanie rezerwacji
     taken.push(id);
     await setDoc(seatsRef, { taken });
   });
@@ -128,5 +137,3 @@ document.querySelectorAll('.seat').forEach(seat => {
 
 </body>
 </html>
-
-

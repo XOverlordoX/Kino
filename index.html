@@ -136,7 +136,16 @@ function updateSeats(){
 }
 </script>
 <script type="module">
+  <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import {
+    getFirestore,
+    doc,
+    setDoc,
+    getDoc,
+    onSnapshot
+  } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
 
   const firebaseConfig = {
     apiKey: "AIzaSyBcaazULMt9ui2-ADuAYGZepjpTcQSwReY",
@@ -148,9 +157,49 @@ function updateSeats(){
   };
 
   const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
   console.log("🔥 Firebase działa poprawnie");
+  const seatsRef = doc(db, "kino", "sala1");
+
+// nasłuchiwanie zmian – każdy widzi na żywo
+onSnapshot(seatsRef, (docSnap) => {
+  if (!docSnap.exists()) return;
+
+  const takenSeats = docSnap.data().taken || [];
+
+  document.querySelectorAll('.seat').forEach(seat => {
+    const id = seat.dataset.id;
+
+    if (takenSeats.includes(id)) {
+      seat.classList.add('taken');
+    } else {
+      seat.classList.remove('taken');
+    }
+  });
+});
+
+// kliknięcie miejsca
+document.querySelectorAll('.seat').forEach(seat => {
+  seat.addEventListener('click', async () => {
+    const id = seat.dataset.id;
+
+    const snap = await getDoc(seatsRef);
+    const taken = snap.exists() ? snap.data().taken || [] : [];
+
+    if (taken.includes(id)) {
+      alert("To miejsce jest już zajęte");
+      return;
+    }
+
+    taken.push(id);
+
+    await setDoc(seatsRef, { taken });
+  });
+});
+
 </script>
 
 </body>
 </html>
+
 

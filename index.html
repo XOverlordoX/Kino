@@ -89,7 +89,7 @@ const seatLayout = [
 
 const cinema = document.getElementById('cinema');
 
-// Tworzenie rzędów i miejsc
+// Tworzenie miejsc i przypięcie eventów raz
 seatLayout.forEach(r => {
   const rowDiv = document.createElement('div');
   rowDiv.classList.add('row');
@@ -99,41 +99,37 @@ seatLayout.forEach(r => {
     seat.classList.add('seat');
     seat.dataset.id = seatId;
     seat.textContent = seatId;
-    rowDiv.appendChild(seat);
-  }
-  cinema.appendChild(rowDiv);
-});
 
-// Funkcja aktualizująca kolory i eventy dla wszystkich miejsc
-function updateSeats(takenSeats) {
-  document.querySelectorAll('.seat').forEach(seat => {
-    const id = seat.dataset.id;
-    seat.classList.toggle('taken', takenSeats.includes(id));
-
-    seat.onclick = async () => {
+    // event listener – rezerwacja i anulowanie
+    seat.addEventListener('click', async () => {
       const snap = await getDoc(seatsRef);
       const taken = snap.exists() ? snap.data().taken || [] : [];
 
-      if (taken.includes(id)) {
+      if (taken.includes(seatId)) {
         // anulowanie rezerwacji
-        const index = taken.indexOf(id);
+        const index = taken.indexOf(seatId);
         taken.splice(index, 1);
         await setDoc(seatsRef, { taken });
         return;
       }
 
       // dodanie rezerwacji
-      taken.push(id);
+      taken.push(seatId);
       await setDoc(seatsRef, { taken });
-    };
-  });
-}
+    });
 
-// Nasłuchiwanie zmian w Firestore
+    rowDiv.appendChild(seat);
+  }
+  cinema.appendChild(rowDiv);
+});
+
+// Firestore tylko aktualizuje klasy, nie nadpisuje elementów
 onSnapshot(seatsRef, (docSnap) => {
   if (!docSnap.exists()) return;
   const takenSeats = docSnap.data().taken || [];
-  updateSeats(takenSeats);
+  document.querySelectorAll('.seat').forEach(seat => {
+    seat.classList.toggle('taken', takenSeats.includes(seat.dataset.id));
+  });
 });
 </script>
 

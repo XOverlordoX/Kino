@@ -43,14 +43,7 @@ h1 { margin-top: 20px; }
   cursor: pointer;
   font-size: 12px;
 }
-.seat.selected { background: blue; }
 .seat.taken { background: red; cursor: not-allowed; }
-button {
-  margin: 10px 5px;
-  padding: 10px 20px;
-  font-size: 16px;
-  cursor: pointer;
-}
 @media (max-width:768px){.seat{width:25px;height:25px;font-size:10px}}
 @media (max-width:480px){.seat{width:20px;height:20px;font-size:8px}}
 </style>
@@ -60,11 +53,28 @@ button {
 <h1>Rezerwacja miejsc – Kino</h1>
 <div class="screen">EKRAN</div>
 <div id="cinema"></div>
-<button onclick="reserve()">Zarezerwuj miejsca</button>
-<button onclick="cancel()">Anuluj rezerwacje</button>
 
-<script>
-// Układ sali: A-17, B-H-20, I-22
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+// Firebase config
+const firebaseConfig = {
+  apiKey: "AIzaSyBcaazULMt9ui2-ADuAYGZepjpTcQSwReY",
+  authDomain: "kino-2c8af.firebaseapp.com",
+  projectId: "kino-2c8af",
+  storageBucket: "kino-2c8af.firebasestorage.app",
+  messagingSenderId: "681008764596",
+  appId: "1:681008764596:web:54dac17eaa4aa125d829e1"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const seatsRef = doc(db, "kino", "sala1");
+
+console.log("🔥 Firebase działa poprawnie");
+
+// Układ sali
 const seatLayout = [
   {row:'A', count:17},
   {row:'B', count:20},
@@ -78,7 +88,6 @@ const seatLayout = [
 ];
 
 const cinema = document.getElementById('cinema');
-let takenSeats = JSON.parse(localStorage.getItem("takenSeats")) || [];
 
 // Tworzenie rzędów i miejsc
 seatLayout.forEach(r => {
@@ -90,116 +99,34 @@ seatLayout.forEach(r => {
     seat.classList.add('seat');
     seat.dataset.id = seatId;
     seat.textContent = seatId;
-    if(takenSeats.includes(seatId)) seat.classList.add('taken');
-    seat.addEventListener('click', ()=>{
-      if(seat.classList.contains('taken')) return;
-      seat.classList.toggle('selected');
-    });
     rowDiv.appendChild(seat);
   }
   cinema.appendChild(rowDiv);
 });
 
-function reserve(){
-  const selected = document.querySelectorAll('.seat.selected');
-  if(selected.length===0){ alert("Nie wybrano żadnych miejsc!"); return; }
-  selected.forEach(seat => { takenSeats.push(seat.dataset.id); });
-  localStorage.setItem('takenSeats', JSON.stringify(takenSeats));
-  alert("Miejsca zarezerwowane!");
-  updateSeats();
-}
-
-function cancel(){
-  if(takenSeats.length===0){ alert("Brak zarezerwowanych miejsc!"); return; }
-  const toCancel = prompt("Wpisz numery miejsc do anulowania, oddzielając przecinkami (np. A1,B3,C5):");
-  if(!toCancel) return;
-  const seatsToCancel = toCancel.split(',').map(s=>s.trim());
-  seatsToCancel.forEach(seatId=>{
-    const index = takenSeats.indexOf(seatId);
-    if(index!==-1) takenSeats.splice(index,1);
-  });
-  localStorage.setItem('takenSeats', JSON.stringify(takenSeats));
-  alert("Wybrane rezerwacje anulowane!");
-  updateSeats();
-}
-
-// Aktualizacja kolorów miejsc
-function updateSeats(){
-  document.querySelectorAll('.seat').forEach(seat=>{
-    seat.classList.remove('selected');
-    if(takenSeats.includes(seat.dataset.id)){
-      seat.classList.add('taken');
-    } else {
-      seat.classList.remove('taken');
-    }
-  });
-}
-</script>
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-  import {
-    getFirestore,
-    doc,
-    setDoc,
-    getDoc,
-    onSnapshot
-  } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyBcaazULMt9ui2-ADuAYGZepjpTcQSwReY",
-    authDomain: "kino-2c8af.firebaseapp.com",
-    projectId: "kino-2c8af",
-    storageBucket: "kino-2c8af.firebasestorage.app",
-    messagingSenderId: "681008764596",
-    appId: "1:681008764596:web:54dac17eaa4aa125d829e1"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
-  console.log("🔥 Firebase działa poprawnie");
-  const seatsRef = doc(db, "kino", "sala1");
-
-// nasłuchiwanie zmian – każdy widzi na żywo
+// Nasłuchiwanie zmian w Firestore – każdy widzi zajęte miejsca
 onSnapshot(seatsRef, (docSnap) => {
   if (!docSnap.exists()) return;
-
   const takenSeats = docSnap.data().taken || [];
-
   document.querySelectorAll('.seat').forEach(seat => {
-    const id = seat.dataset.id;
-
-    if (takenSeats.includes(id)) {
-      seat.classList.add('taken');
-    } else {
-      seat.classList.remove('taken');
-    }
+    seat.classList.toggle('taken', takenSeats.includes(seat.dataset.id));
   });
 });
 
-// kliknięcie miejsca
+// Kliknięcie miejsca – rezerwacja na żywo
 document.querySelectorAll('.seat').forEach(seat => {
   seat.addEventListener('click', async () => {
     const id = seat.dataset.id;
-
     const snap = await getDoc(seatsRef);
     const taken = snap.exists() ? snap.data().taken || [] : [];
-
-    if (taken.includes(id)) {
-      alert("To miejsce jest już zajęte");
-      return;
-    }
-
+    if (taken.includes(id)) return alert("To miejsce jest już zajęte");
     taken.push(id);
-
     await setDoc(seatsRef, { taken });
   });
 });
-
 </script>
 
 </body>
 </html>
-
 
 

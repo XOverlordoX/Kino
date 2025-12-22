@@ -104,34 +104,36 @@ seatLayout.forEach(r => {
   cinema.appendChild(rowDiv);
 });
 
-// Nasłuchiwanie zmian w Firestore – każdy widzi zajęte miejsca
+// Funkcja aktualizująca kolory i eventy dla wszystkich miejsc
+function updateSeats(takenSeats) {
+  document.querySelectorAll('.seat').forEach(seat => {
+    const id = seat.dataset.id;
+    seat.classList.toggle('taken', takenSeats.includes(id));
+
+    seat.onclick = async () => {
+      const snap = await getDoc(seatsRef);
+      const taken = snap.exists() ? snap.data().taken || [] : [];
+
+      if (taken.includes(id)) {
+        // anulowanie rezerwacji
+        const index = taken.indexOf(id);
+        taken.splice(index, 1);
+        await setDoc(seatsRef, { taken });
+        return;
+      }
+
+      // dodanie rezerwacji
+      taken.push(id);
+      await setDoc(seatsRef, { taken });
+    };
+  });
+}
+
+// Nasłuchiwanie zmian w Firestore
 onSnapshot(seatsRef, (docSnap) => {
   if (!docSnap.exists()) return;
   const takenSeats = docSnap.data().taken || [];
-  document.querySelectorAll('.seat').forEach(seat => {
-    seat.classList.toggle('taken', takenSeats.includes(seat.dataset.id));
-  });
-});
-
-// Kliknięcie miejsca – rezerwacja i anulowanie
-document.querySelectorAll('.seat').forEach(seat => {
-  seat.addEventListener('click', async () => {
-    const id = seat.dataset.id;
-    const snap = await getDoc(seatsRef);
-    const taken = snap.exists() ? snap.data().taken || [] : [];
-
-    if (taken.includes(id)) {
-      // anulowanie rezerwacji
-      const index = taken.indexOf(id);
-      taken.splice(index, 1);
-      await setDoc(seatsRef, { taken });
-      return;
-    }
-
-    // dodanie rezerwacji
-    taken.push(id);
-    await setDoc(seatsRef, { taken });
-  });
+  updateSeats(takenSeats);
 });
 </script>
 

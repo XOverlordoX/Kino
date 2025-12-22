@@ -135,6 +135,22 @@ function updateSeats(){
   });
 }
 </script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBcaazULMt9ui2-ADuAYGZepjpTcQSwReY",
+    authDomain: "kino-2c8af.firebaseapp.com",
+    projectId: "kino-2c8af",
+    storageBucket: "kino-2c8af.firebasestorage.app",
+    messagingSenderId: "681008764596",
+    appId: "1:681008764596:web:54dac17eaa4aa125d829e1"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  console.log("🔥 Firebase działa poprawnie");
+</script>
 
 </body>
 </html>
+

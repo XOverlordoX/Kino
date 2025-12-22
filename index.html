@@ -6,12 +6,10 @@
 <style>
 body { font-family: Arial, sans-serif; background: #111; color: white; text-align: center; margin:0; padding:0; }
 h1 { margin-top: 20px; }
-#user-info { margin-bottom: 10px; }
 .screen { background: #ccc; height:40px; width:90%; max-width:800px; margin:20px auto; color:black; line-height:40px; border-radius:5px; text-align:center; }
 .row { display:flex; justify-content:center; gap:6px; margin-bottom:6px; flex-wrap:wrap; }
 .seat { width:35px; height:35px; background:green; color:white; border-radius:5px; display:flex; justify-content:center; align-items:center; cursor:pointer; font-size:12px; }
 .seat.taken { background:red; cursor:not-allowed; }
-button { margin:10px 5px; padding:10px 20px; font-size:16px; cursor:pointer; }
 @media(max-width:768px){.seat{width:25px;height:25px;font-size:10px}}
 @media(max-width:480px){.seat{width:20px;height:20px;font-size:8px}}
 </style>
@@ -19,14 +17,12 @@ button { margin:10px 5px; padding:10px 20px; font-size:16px; cursor:pointer; }
 <body>
 
 <h1>Rezerwacja miejsc – Kino</h1>
-<div id="user-info"></div>
 <div class="screen">EKRAN</div>
 <div id="cinema"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
 // Firebase config
 const firebaseConfig = {
@@ -40,14 +36,14 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
-const auth = getAuth(app);
 const seatsRef = doc(db, "kino", "sala1");
 
-let currentUser = null;
-
-// Logowanie użytkownika
-const provider = new GoogleAuthProvider();
-async function login() { await signInWithPopup(auth, provider); }
+// Generowanie unikalnego tokena dla użytkownika
+let userToken = localStorage.getItem('userToken');
+if(!userToken){
+  userToken = crypto.randomUUID();
+  localStorage.setItem('userToken', userToken);
+}
 
 // Układ sali
 const seatLayout = [
@@ -58,10 +54,10 @@ const seatLayout = [
 
 const cinema = document.getElementById('cinema');
 
-// Tworzymy miejsca niezależnie od logowania
-function initCinema() {
+// Tworzenie sali
+function initCinema(){
   cinema.innerHTML = "";
-  seatLayout.forEach(r => {
+  seatLayout.forEach(r=>{
     const rowDiv = document.createElement('div');
     rowDiv.classList.add('row');
     for(let i=1;i<=r.count;i++){
@@ -77,41 +73,35 @@ function initCinema() {
 }
 initCinema();
 
-// Nasłuchiwanie zmian w Firestore
-onSnapshot(seatsRef, (docSnap) => {
+// Nasłuchiwanie zmian Firestore
+onSnapshot(seatsRef, async (docSnap)=>{
   const takenSeats = docSnap.exists() ? docSnap.data().taken || [] : [];
+  
   document.querySelectorAll('.seat').forEach(seat=>{
     const seatData = takenSeats.find(t => t.id === seat.dataset.id);
     seat.classList.toggle('taken', seatData ? true : false);
 
-    // Kliknięcia
+    // kliknięcia
     seat.onclick = async () => {
-      if(!currentUser) return alert("Zaloguj się, aby rezerwować miejsca.");
       const snap = await getDoc(seatsRef);
       const taken = snap.exists() ? snap.data().taken || [] : [];
       const existing = taken.find(t => t.id === seat.dataset.id);
+
       if(existing){
-        if(existing.user !== currentUser.uid){
+        if(existing.token !== userToken){
           return alert("Nie możesz anulować czyjegoś miejsca!");
         }
+        // usuń własną rezerwację
         const newTaken = taken.filter(t => t.id !== seat.dataset.id);
-        await setDoc(seatsRef, {taken: newTaken});
+        await setDoc(seatsRef,{taken:newTaken});
         return;
       }
-      taken.push({id: seat.dataset.id, user: currentUser.uid});
-      await setDoc(seatsRef, {taken});
-    }
-  });
-});
 
-// Obsługa logowania i wyświetlenia użytkownika
-onAuthStateChanged(auth, user => {
-  currentUser = user;
-  if(user){
-    document.getElementById('user-info').innerHTML = `Zalogowano jako: ${user.displayName} <button onclick="login()">Zmień użytkownika</button>`;
-  } else {
-    document.getElementById('user-info').innerHTML = `<button onclick="login()">Zaloguj się przez Google</button>`;
-  }
+      // dodaj rezerwację
+      taken.push({id: seat.dataset.id, token: userToken});
+      await setDoc(seatsRef,{taken});
+    };
+  });
 });
 </script>
 

@@ -6,6 +6,7 @@
 <style>
 body { font-family: Arial, sans-serif; background: #111; color: white; text-align: center; margin:0; padding:0; }
 h1 { margin-top: 20px; }
+#user-info { margin-bottom: 10px; }
 .screen { background: #ccc; height:40px; width:90%; max-width:800px; margin:20px auto; color:black; line-height:40px; border-radius:5px; text-align:center; }
 .row { display:flex; justify-content:center; gap:6px; margin-bottom:6px; flex-wrap:wrap; }
 .seat { width:35px; height:35px; background:green; color:white; border-radius:5px; display:flex; justify-content:center; align-items:center; cursor:pointer; font-size:12px; }
@@ -50,17 +51,6 @@ async function login() {
   await signInWithPopup(auth, provider);
 }
 
-// Wyświetlenie informacji o użytkowniku
-onAuthStateChanged(auth, user => {
-  if (user) {
-    currentUser = user;
-    document.getElementById('user-info').innerHTML = `Zalogowano jako: ${user.displayName} <button onclick="login()">Zmień użytkownika</button>`;
-    initCinema();
-  } else {
-    document.getElementById('user-info').innerHTML = `<button onclick="login()">Zaloguj się przez Google</button>`;
-  }
-});
-
 // Układ sali
 const seatLayout = [
   {row:'A', count:17},
@@ -76,6 +66,7 @@ const seatLayout = [
 
 const cinema = document.getElementById('cinema');
 
+// Tworzenie sali zawsze, niezależnie od logowania
 function initCinema() {
   cinema.innerHTML = "";
   seatLayout.forEach(r => {
@@ -88,7 +79,7 @@ function initCinema() {
       seat.dataset.id = seatId;
       seat.textContent = seatId;
 
-      // event listener dla każdego miejsca
+      // event listener
       seat.addEventListener('click', async ()=>{
         if(!currentUser) return alert("Zaloguj się, aby rezerwować miejsca.");
 
@@ -100,7 +91,7 @@ function initCinema() {
           if(existing.user !== currentUser.uid){
             return alert("Nie możesz anulować czyjegoś miejsca!");
           }
-          // usuń swoją rezerwację
+          // usuń własną rezerwację
           const newTaken = taken.filter(t=>t.id!==seatId);
           await setDoc(seatsRef, { taken: newTaken });
           return;
@@ -119,5 +110,26 @@ function initCinema() {
   // Nasłuchiwanie zmian Firestore
   onSnapshot(seatsRef,(docSnap)=>{
     if(!docSnap.exists()) return;
-    c
+    const takenSeats = docSnap.data().taken || [];
+    document.querySelectorAll('.seat').forEach(seat=>{
+      const seatData = takenSeats.find(t=>t.id===seat.dataset.id);
+      seat.classList.toggle('taken', seatData ? true : false);
+    });
+  });
+}
 
+initCinema(); // zawsze twórz sale
+
+// Wyświetlanie informacji o użytkowniku i obsługa logowania
+onAuthStateChanged(auth, user => {
+  currentUser = user;
+  if(user){
+    document.getElementById('user-info').innerHTML = `Zalogowano jako: ${user.displayName} <button onclick="login()">Zmień użytkownika</button>`;
+  } else {
+    document.getElementById('user-info').innerHTML = `<button onclick="login()">Zaloguj się przez Google</button>`;
+  }
+});
+</script>
+
+</body>
+</html>
